@@ -70,21 +70,17 @@
     {
       "id": "cross-key-concurrency",
       "title": "Cross-key concurrency and hedged requests",
-      "status": "planned",
+      "status": "in_progress",
       "acceptance": [
         "Per-key concurrency budgets stack independently",
         "Optional hedged racing with hedge_after_ms",
         "Failure attribution: 429/timeout -> provider, 404 -> model"
       ],
       "implementation": [
-        "backend/app/services/concurrency_manager.py",
-        "backend/app/services/hedged_router.py",
-        "backend/app/services/failure_classifier.py"
+        "backend/app/services/concurrency_manager.py"
       ],
       "tests": [
-        "backend/tests/test_concurrency_manager.py",
-        "backend/tests/test_hedged_router.py",
-        "backend/tests/test_failure_classifier.py"
+        "backend/tests/test_concurrency_manager.py"
       ]
     },
     {
