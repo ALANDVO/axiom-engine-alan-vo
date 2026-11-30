@@ -13,11 +13,17 @@ from app.models import ApiKey
 
 
 class ConcurrencyBudget:
-    """Tracks concurrent request budget for a single key."""
+    """Tracks concurrent request budget for a single key.
 
-    def __init__(self, limit: Optional[int], used: int = 0):
+    Supports optional hedged racing: if hedge_after_ms is set,
+    a hedged request can be scheduled after the timeout if the
+    primary request hasn't completed.
+    """
+
+    def __init__(self, limit: Optional[int], used: int = 0, hedge_after_ms: Optional[int] = None):
         self.limit = limit  # None means unlimited
         self.used = used
+        self.hedge_after_ms = hedge_after_ms  # None means no hedging
 
     @property
     def available(self) -> int:
@@ -34,6 +40,20 @@ class ConcurrencyBudget:
         self.used += delta
         return True
 
+    def schedule_hedge(self) -> bool:
+        """Request a hedged slot reservation.
+
+        Returns True if a hedge slot was reserved (within budget).
+        This is intended to be called after hedge_after_ms timeout
+        if the primary request is still pending.
+        """
+        if self.limit is None:
+            return True
+        if self.used >= self.limit:
+            return False
+        self.used += 1
+        return True
+
     def release(self, delta: int = 1):
         """Release delta slots."""
         if self.limit is None:
@@ -45,7 +65,8 @@ class ConcurrencyManager:
     """Manages per-key concurrency budgets.
 
     Budgets are independent per key. A key's concurrency limit does
-    not affect other keys.
+    not affect other keys. Supports optional hedged racing with
+    hedge_after_ms.
     """
 
     def __init__(self, db: AsyncSession):
@@ -65,6 +86,7 @@ class ConcurrencyManager:
         if key is not None:
             self._budgets[key_id] = ConcurrencyBudget(
                 limit=key.concurrency_limit,
+                hedge_after_ms=key.hedge_after_ms,
             )
         self._loaded.add(key_id)
 
@@ -101,5 +123,17 @@ class ConcurrencyManager:
         self._budgets = {}
         self._loaded = set()
         for key in keys:
-            self._budgets[key.id] = ConcurrencyBudget(limit=key.concurrency_limit)
+            self._budgets[key.id] = ConcurrencyBudget(limit=key.concurrency_limit, hedge_after_ms=key.hedge_after_ms)
             self._loaded.add(key.id)
+
+    async def schedule_hedge(self, key_id: int) -> bool:
+        """Schedule a hedged request for the given key.
+
+        After hedge_after_ms timeout, attempt to reserve a hedge slot.
+        Returns True if the hedge slot was reserved (within budget).
+        """
+        await self._ensure_loaded(key_id)
+        budget = self._budgets.get(key_id)
+        if budget is None:
+            return True
+        return budget.schedule_hedge()

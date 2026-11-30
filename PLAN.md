@@ -49,16 +49,16 @@ Tests: `backend/tests/test_probe_scheduler.py`, `backend/tests/test_model_prober
 
 ### cross-key-concurrency — Cross-key concurrency and hedged requests
 
-Status: planned
+Status: in_progress
 
 Acceptance:
 - Per-key concurrency budgets stack independently
 - Optional hedged racing with hedge_after_ms
 - Failure attribution: 429/timeout -> provider, 404 -> model
 
-Implementation: `backend/app/services/concurrency_manager.py`, `backend/app/services/hedged_router.py`, `backend/app/services/failure_classifier.py`
+Implementation: `backend/app/services/concurrency_manager.py`
 
-Tests: `backend/tests/test_concurrency_manager.py`, `backend/tests/test_hedged_router.py`, `backend/tests/test_failure_classifier.py`
+Tests: `backend/tests/test_concurrency_manager.py`
 
 ### key-deletion-cleanup — Key deletion cleans up orphaned models
 
