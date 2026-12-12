@@ -18,6 +18,7 @@ class ApiKey(Base):
     quota_used = Column(Integer, default=0, nullable=False)
     quota_pool = Column(String(20), default="per-key", nullable=False)  # per-key, per-account
     concurrency_limit = Column(Integer, nullable=True)
+    hedge_after_ms = Column(Integer, nullable=True)  # ms after which hedged request may be scheduled
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
