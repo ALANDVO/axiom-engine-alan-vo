@@ -154,3 +154,29 @@ class TestConcurrencyManager:
         assert 2 in manager._budgets
         assert manager._budgets[1].limit == 3
         assert manager._budgets[2].limit == 7
+
+
+class TestConcurrencyBudgetHedge:
+    def test_hedge_after_ms_settable(self):
+        """Budget can be created with hedge_after_ms and schedule_hedge works."""
+        budget = ConcurrencyBudget(limit=5, hedge_after_ms=100)
+        assert budget.hedge_after_ms == 100
+        assert budget.schedule_hedge() is True  # within budget
+        assert budget.used == 1
+
+    def test_hedge_exceeds_limit_blocks(self):
+        """Hedge slot reservation blocked when at limit."""
+        budget = ConcurrencyBudget(limit=3, hedge_after_ms=50)
+        assert budget.reserve(3) is True  # fill the budget
+        assert budget.schedule_hedge() is False  # cannot hedge at limit
+        assert budget.available == 0
+
+    def test_hedge_releases_available_slots(self):
+        """Releasing slots makes hedge available again."""
+        budget = ConcurrencyBudget(limit=3, hedge_after_ms=50)
+        assert budget.reserve(2) is True
+        assert budget.schedule_hedge() is True  # 1 hedge slot reserved
+        assert budget.used == 3  # 2 reserve + 1 hedge
+        budget.release(1)
+        assert budget.available == 1  # 1 slot free
+        assert budget.schedule_hedge() is True  # can hedge again
